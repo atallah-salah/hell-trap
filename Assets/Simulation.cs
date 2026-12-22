@@ -128,6 +128,7 @@ namespace Tiptoe
         public float notice;
         public Action<int> sound;
         public Action<int, string, V> onFeedback;
+        public Action<int[], V> onItemsFound;
         public bool dimActive { get; private set; }
         public float SightRange => (quiet ? 126f : 187f) * (dimActive ? .55f : 1f) * (l.name == "Midnight Snack" ? .75f : 1f);
         public float SightCos => rage > 0 ? .5f : .69f;
@@ -176,11 +177,12 @@ namespace Tiptoe
             }
             else if (s.type == "?")
             {
-                s.until = time + 1.2f; int n = 0;
-                foreach (var t in tasks) if (Array.IndexOf(s.contains, t.id) >= 0 && !t.found) { t.found = true; n++; }
+                s.until = time + 1.2f; var got = new List<int>();
+                foreach (var t in tasks) if (Array.IndexOf(s.contains, t.id) >= 0 && !t.found) { t.found = true; got.Add(t.id); }
+                int n = got.Count;
                 string foundMsg = n > 0 ? (n == 1 ? "Found item!" : "Found " + n + " items!") : "Empty";
                 Tell(n > 0 ? "Found " + n + (n == 1 ? " item" : " items") : "Drawer empty"); focus = null;
-                if (n > 0) onFeedback?.Invoke(0, foundMsg, s.Pos);
+                if (n > 0) { onFeedback?.Invoke(0, foundMsg, s.Pos); onItemsFound?.Invoke(got.ToArray(), s.Pos); }
             }
             else if (s.type == "!")
             {
