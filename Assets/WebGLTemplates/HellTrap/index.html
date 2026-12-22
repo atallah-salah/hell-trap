@@ -10,17 +10,13 @@
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       overflow: hidden; background: #1B0E24;
+      touch-action: none; overscroll-behavior: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       user-select: none; -webkit-user-select: none;
     }
-    #stage {
-      position: fixed; inset: 0;
-      width: 100vw; height: 100vh; width: 100dvw; height: 100dvh;
-      display: flex; align-items: center; justify-content: center;
-      background: #1B0E24;
-    }
     #unity-canvas {
-      width: 100%; height: 100%;
+      position: fixed; left: 0; top: 0;
+      width: 100vw; height: 100vh; width: 100dvw; height: 100dvh;
       display: block; outline: none; touch-action: none;
       background: #1B0E24;
     }
@@ -46,102 +42,116 @@
       background: linear-gradient(90deg, #A96BFF 0%, #FFC93C 100%);
       transition: width 0.12s linear;
     }
-    #fs-btn {
-      position: fixed; right: 14px; top: 76px; z-index: 15;
-      width: 36px; height: 36px; border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(27, 14, 36, 0.52); color: #F5ECFF;
-      font-size: 16px; line-height: 1; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      backdrop-filter: blur(4px); opacity: 0.65;
-      transition: opacity 0.18s ease, transform 0.15s ease;
-    }
-    #fs-btn:hover { opacity: 1; transform: scale(1.06); }
   </style>
 </head>
 <body>
-  <div id="stage">
-    <canvas id="unity-canvas" tabindex="-1"></canvas>
-  </div>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="unity-loading">
     <div id="loading-title">Hell Trap</div>
     <div id="loading-track"><div id="unity-progress"></div></div>
     <div id="loading-sub">Loading house &amp; pranks...</div>
   </div>
-  <button id="fs-btn" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">&#x26F6;</button>
 
   <script>
     (function () {
-      var stage = document.getElementById("stage");
-      var canvas = document.getElementById("unity-canvas");
-      var loading = document.getElementById("unity-loading");
-      var progress = document.getElementById("unity-progress");
-      var fsBtn = document.getElementById("fs-btn");
+      var d = document;
+      var root = d.documentElement;
+      var canvas = d.getElementById("unity-canvas");
+      var loading = d.getElementById("unity-loading");
+      var progress = d.getElementById("unity-progress");
+      var vv = window.visualViewport;
 
-      function fitCanvas() {
-        var dpr = Math.min(window.devicePixelRatio || 1, 2);
-        var w = Math.max(1, Math.round(window.innerWidth * dpr));
-        var h = Math.max(1, Math.round(window.innerHeight * dpr));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
+      // Only size CSS dimensions; let Unity's matchWebGLToCanvasSize own canvas.width/height
+      // so backing-store DPR never diverges from gl.viewport on mobile fullscreen transitions.
+      function fit() {
+        var w = vv ? vv.width : window.innerWidth;
+        var h = vv ? vv.height : window.innerHeight;
+        canvas.style.width = Math.round(w) + "px";
+        canvas.style.height = Math.round(h) + "px";
+        if (vv) {
+          canvas.style.left = Math.round(vv.offsetLeft) + "px";
+          canvas.style.top = Math.round(vv.offsetTop) + "px";
+        } else {
+          canvas.style.left = "0px";
+          canvas.style.top = "0px";
         }
+        try { window.scrollTo(0, 0); } catch (e) {}
       }
-      window.addEventListener("resize", fitCanvas);
-      window.addEventListener("orientationchange", fitCanvas);
-      fitCanvas();
 
-      // Fullscreen by default on first click/tap anywhere without swallowing game input
-      var autoFullscreenDone = false;
+      fit();
+      window.addEventListener("resize", fit);
+      window.addEventListener("orientationchange", function () {
+        setTimeout(fit, 60);
+        setTimeout(fit, 350);
+      });
+      if (vv) {
+        vv.addEventListener("resize", fit);
+        vv.addEventListener("scroll", fit);
+      }
+      ["fullscreenchange", "webkitfullscreenchange"].forEach(function (evName) {
+        d.addEventListener(evName, function () {
+          fit();
+          setTimeout(fit, 60);
+          setTimeout(fit, 350);
+        });
+      });
+
+      // Fullscreen triggered on click/tap anywhere in the game (matching our other games),
+      // capture-phase passive so it never blocks or swallows input to Unity.
+      var pendingFs = false;
       window.__hellTrapFullscreenAttempts = 0;
 
       function isFullscreen() {
-        return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+        return !!(d.fullscreenElement || d.webkitFullscreenElement || d.mozFullScreenElement || d.msFullscreenElement);
       }
 
-      function requestFS() {
-        var target = document.documentElement || stage;
-        var fn = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
-        if (!fn) return;
+      function lockLandscape() {
+        try {
+          var o = screen.orientation;
+          if (o && o.lock) {
+            var lp = o.lock("landscape");
+            if (lp && lp.catch) lp.catch(function () {});
+          }
+        } catch (e) {}
+      }
+
+      function enterFullscreen() {
+        if (isFullscreen() || pendingFs) return;
+        var req = root.requestFullscreen || root.webkitRequestFullscreen || root.mozRequestFullScreen || root.msRequestFullscreen;
+        if (!req) return;
+        pendingFs = true;
         window.__hellTrapFullscreenAttempts++;
         try {
-          var res = fn.call(target);
-          if (res && typeof res.catch === "function") res.catch(function () {});
-        } catch (e) {}
+          var p = root.requestFullscreen
+            ? root.requestFullscreen({ navigationUI: "hide" })
+            : req.call(root);
+          var done = function () { pendingFs = false; lockLandscape(); fit(); };
+          if (p && typeof p.then === "function") p.then(done, function () { pendingFs = false; });
+          else done();
+        } catch (e) {
+          pendingFs = false;
+        }
       }
 
-      function exitFS() {
-        var fn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
-        if (!fn) return;
-        try {
-          var res = fn.call(document);
-          if (res && typeof res.catch === "function") res.catch(function () {});
-        } catch (e) {}
+      function onUserGesture(ev) {
+        if (isFullscreen()) return;
+        if (ev && ev.type === "click" && ev.detail === 0) return;
+        enterFullscreen();
       }
 
-      function onFirstUserGesture(ev) {
-        if (autoFullscreenDone) return;
-        if (ev.target === fsBtn) return;
-        autoFullscreenDone = true;
-        if (!isFullscreen()) requestFS();
-      }
-
-      // Capture phase so it triggers on the very first click/tap while still letting Unity receive the event
-      document.addEventListener("pointerdown", onFirstUserGesture, { capture: true, passive: true });
-      document.addEventListener("click", onFirstUserGesture, { capture: true, passive: true });
-
-      fsBtn.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        autoFullscreenDone = true;
-        if (isFullscreen()) exitFS(); else requestFS();
+      ["pointerup", "touchend", "click"].forEach(function (evName) {
+        window.addEventListener(evName, onUserGesture, { capture: true, passive: true });
       });
 
-      function syncFsIcon() {
-        fsBtn.innerHTML = isFullscreen() ? "&#x2715;" : "&#x26F6;";
-        setTimeout(fitCanvas, 60);
-      }
-      document.addEventListener("fullscreenchange", syncFsIcon);
-      document.addEventListener("webkitfullscreenchange", syncFsIcon);
+      window.addEventListener("keydown", function (e) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(e.key) >= 0) e.preventDefault();
+      });
+
+      var dpr = (function () {
+        var raw = Math.min(3, window.devicePixelRatio || 1);
+        var px = Math.max(screen.width * screen.height, window.innerWidth * window.innerHeight);
+        return Math.min(raw, Math.max(2, Math.sqrt(4.2e6 / Math.max(1, px))));
+      })();
 
       var buildUrl = "Build";
       var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
@@ -153,10 +163,11 @@
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-        matchWebGLToCanvasSize: true
+        matchWebGLToCanvasSize: true,
+        devicePixelRatio: dpr
       };
 
-      var script = document.createElement("script");
+      var script = d.createElement("script");
       script.src = loaderUrl;
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
@@ -164,13 +175,17 @@
         }).then(function (instance) {
           window.unityInstance = instance;
           loading.classList.add("hidden");
-          setTimeout(function () { loading.style.display = "none"; fitCanvas(); }, 280);
+          setTimeout(function () {
+            loading.style.display = "none";
+            fit();
+            canvas.focus();
+          }, 260);
         }).catch(function (err) {
           console.error("Unity WebGL load failed:", err);
-          document.getElementById("loading-sub").textContent = "Failed to load: " + err;
+          d.getElementById("loading-sub").textContent = "Failed to load: " + err;
         });
       };
-      document.body.appendChild(script);
+      d.body.appendChild(script);
     })();
   </script>
 </body>
