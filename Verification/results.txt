@@ -1,0 +1,21 @@
+Breakfast Ambush attempts 3
+Bubble Trouble attempts 4
+Movie Night attempts 5
+Laundry Day attempts 2
+Nap Attack attempts 11
+Garage Grumbles attempts 1
+Dinner Party Disaster attempts 3
+Gnome Wars attempts 1
+Midnight Snack attempts 3
+Grand Finale attempts 2
+Breakfast Ambush 5/5
+Bubble Trouble 6/6
+Movie Night 6/6
+Laundry Day 5/5
+Nap Attack 7/7
+Garage Grumbles 6/6
+Dinner Party Disaster 7/7
+Gnome Wars 7/7
+Midnight Snack 8/8
+Grand Finale 10/10
+138 hide/leave cycles, 78 door crossings
