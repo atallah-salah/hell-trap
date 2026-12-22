@@ -127,6 +127,11 @@ namespace Tiptoe
         public string message = "";
         public float notice;
         public Action<int> sound;
+        public Action<int, string, V> onFeedback;
+        public bool dimActive { get; private set; }
+        public float SightRange => (quiet ? 126f : 187f) * (dimActive ? .55f : 1f) * (l.name == "Midnight Snack" ? .75f : 1f);
+        public float SightCos => rage > 0 ? .5f : .69f;
+        public bool CrabtreeAsleep => busy && habit.key == "sleep";
         public Habit habit => l.routine[index];
         public bool busy => man.path.Count == 0 && stay > 0 && !chase && investigate <= 0 && stun <= 0;
         public int Stars => score >= (tasks.Count * 150 - 50) * .9f ? 3 : score >= (tasks.Count * 150 - 50) * .6f ? 2 : 1;
@@ -173,16 +178,18 @@ namespace Tiptoe
             {
                 s.until = time + 1.2f; int n = 0;
                 foreach (var t in tasks) if (Array.IndexOf(s.contains, t.id) >= 0 && !t.found) { t.found = true; n++; }
-                Tell(n > 0 ? "Found " + n + " items" : "Drawer empty"); focus = null;
+                string foundMsg = n > 0 ? (n == 1 ? "Found item!" : "Found " + n + " items!") : "Empty";
+                Tell(n > 0 ? "Found " + n + (n == 1 ? " item" : " items") : "Drawer empty"); focus = null;
+                if (n > 0) onFeedback?.Invoke(0, foundMsg, s.Pos);
             }
             else if (s.type == "!")
             {
                 if (s.done || s.armed) Tell(s.done ? "Already landed" : "Already set");
                 else if (!s.found) { focus = s; Tell("Search the glowing drawer for " + s.item); }
-                else { s.armed = true; focus = null; Tell(s.label + "  •  Ready"); }
+                else { s.armed = true; focus = null; Tell(s.label + "  •  Ready"); onFeedback?.Invoke(1, "Prank set!", s.Pos); }
             }
             else if (s.type == "exit") { if (landed >= l.required) outcome = 1; }
-            else if (s.type == "♪") { if (s.until <= time) { s.until = time + 9; s.ring = time + 2.5f; Tell("Decoy set. Move away!"); } }
+            else if (s.type == "♪") { if (s.until <= time) { s.until = time + 9; s.ring = time + 2.5f; Tell("Decoy set. Move away!"); onFeedback?.Invoke(3, "Decoy set!", s.Pos); } }
             else
             {
                 s.until = time + 10; Tell(s.name + "  •  " + (Mask(s) ? "Masks footsteps" : Dim(s) ? "Shorter sight" : Slow(s) ? "Slows Crabtree" : "Calling Crabtree"));
@@ -213,7 +220,9 @@ namespace Tiptoe
         void Land(Spot s)
         {
             s.done = true; s.armed = false; landed++; int bonus = combo > 0 ? 150 : 100; score += bonus;
+            bool wasCombo = combo > 0;
             combo = 15; rage = 15; stun = 2.1f; Tell(s.label + "   +" + bonus); sound?.Invoke(3);
+            onFeedback?.Invoke(2, "+" + bonus + (wasCombo ? " COMBO!" : "!"), man.pos);
             if (s.id == 18) { dogTime = 7; floor.Route(dog, man.pos); }
             if (landed == tasks.Count) outcome = 1;
         }
@@ -242,6 +251,7 @@ namespace Tiptoe
                 if (V.Distance(pip.pos, s.Pos) < 250) { mask |= Mask(s); dim |= Dim(s); }
                 if (V.Distance(man.pos, s.Pos) < 240) slow |= Slow(s);
             }
+            dimActive = dim;
             if (pip.moving && steps <= 0)
             {
                 steps = quiet ? .38f : run ? .2f : .31f; sound?.Invoke(0);
@@ -258,7 +268,7 @@ namespace Tiptoe
             bool seen = visible && !(busy && habit.key == "sleep") && gap.Length() < (quiet ? 126 : 187) * (dim ? .55 : 1) * (l.name == "Midnight Snack" ? .75 : 1) && V.Dot(gap, man.dir) > gap.Length() * (rage > 0 ? .5f : .69f);
             alarm = Min(1, Max(0, alarm + dt * (seen ? (rage > 0 ? 1.6f : 1) : -.72f)));
             if (visible && gap.Length() < 32) { outcome = -1; return; }
-            if (alarm >= 1 && !chase) { chase = true; investigate = 0; repath = 0; sound?.Invoke(2); }
+            if (alarm >= 1 && !chase) { chase = true; investigate = 0; repath = 0; sound?.Invoke(2); onFeedback?.Invoke(4, "Spotted!", man.pos); }
             if (stun > 0) { man.moving = false; return; }
             if (chase)
             {
