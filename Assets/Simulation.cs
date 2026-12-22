@@ -15,6 +15,7 @@ namespace Tiptoe
     [Serializable]
     public class Box : Point
     {
+        public string id;
         public float w, h;
         public bool Has(V p) => p.X >= x && p.Y >= y && p.X <= x + w && p.Y <= y + h;
         public bool Cuts(V a, V b)
@@ -35,7 +36,7 @@ namespace Tiptoe
     public class Habit
     {
         public string key, title, going, during, ending;
-        public float duration; public Point seat, stop; public int icon; public Use[] uses;
+        public float duration; public Box room; public Point seat, stop; public int icon; public Use[] uses;
     }
     [Serializable]
     public class Spot : Point
