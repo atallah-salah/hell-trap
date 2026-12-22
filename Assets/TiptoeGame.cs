@@ -1449,7 +1449,7 @@ namespace Tiptoe
             int row = side ? 8 : a.dir.Y < 0 ? 4 : 0;
             int f = a.moving ? (int)(a.phase * 4) % 4 : 1;
             bool running = who == 0 ? g.run && !g.quiet : g.chase;
-            string key = (who == 2 ? "dog" : who == 1 ? running ? "rush" : "stroll" : running ? "run" : "walk") + ((who == 0 && side && g.quiet && a.moving ? 12 : row) + f);
+            string key = (who == 2 ? "dog" : who == 1 ? (running ? "rush" : "stroll") : (g.quiet && a.moving ? "tiptoe" : running ? "run" : "walk")) + (row + f);
             float bounce = a.moving ? Abs(Sin(a.phase * 2 * PI)) * (running ? 5.5f : 2.5f) : Sin(g.time * 3 + p.X) * 0.8f;
 
             // Subtle squash & stretch for lively character animation
