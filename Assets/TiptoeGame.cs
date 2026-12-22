@@ -28,7 +28,7 @@ namespace Tiptoe
 
         // Camera state (world coords, zoomed & smoothly centered on Pip)
         V camPos = new V(WORLD_W * 0.5f, WORLD_H * 0.5f);
-        float camZoom => Max(Screen.width / WORLD_W, Screen.height / WORLD_H) * 1.55f;
+        float camZoom => Max(Screen.width / WORLD_W, Screen.height / WORLD_H) * 1.25f;
 
         // Responsive UI coordinate space (fills 100% of screen, zero letterbox)
         float uiScale => Clamp(Min(Screen.width / 1280f, Screen.height / 720f), 0.45f, 4.0f);
