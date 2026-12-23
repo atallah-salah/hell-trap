@@ -1447,24 +1447,35 @@ namespace Tiptoe
             float h = who == 0 ? 78 : who == 1 ? 86 : 58;
             bool side = Abs(a.dir.X) > Abs(a.dir.Y), flip = side && a.dir.X < 0;
             int row = side ? 8 : a.dir.Y < 0 ? 4 : 0;
-            int f = a.moving ? (int)(a.phase * 4) % 4 : 1;
+            float idleCycle = (g.time + who * 1.3f) % 3.2f;
+            int idleF = idleCycle < 1.1f ? 0 : idleCycle < 2.2f ? 1 : idleCycle < 2.38f ? 2 : 3;
+            int f = a.moving ? (int)(a.phase * 4) % 4 : (who == 2 ? 1 : idleF);
             bool running = who == 0 ? g.run && !g.quiet : g.chase;
-            string key = (who == 2 ? "dog" : who == 1 ? (running ? "rush" : "stroll") : (g.quiet && a.moving ? "tiptoe" : running ? "run" : "walk")) + (row + f);
-            float bounce = a.moving ? Abs(Sin(a.phase * 2 * PI)) * (running ? 5.5f : 2.5f) : Sin(g.time * 3 + p.X) * 0.8f;
+            string prefix = who == 2 ? "dog"
+                : who == 1 ? (a.moving ? (running ? "rush" : "stroll") : "manidle")
+                : (a.moving ? (g.quiet ? "tiptoe" : running ? "run" : "walk") : "idle");
+            string key = prefix + (row + f);
+            float bounce = a.moving ? Abs(Sin(a.phase * 2 * PI)) * (running ? 5.5f : 2.5f) : 0f;
 
-            // Subtle squash & stretch for lively character animation
+            // Feet-anchored breathing (idle) + stride squash-and-stretch with breathing overlay (moving)
+            float breath = Sin(g.time * 2.8f + who * 1.7f);
             float sx = 1f, sy = 1f;
             if (a.moving)
             {
                 float wave = Sin(a.phase * 4 * PI);
                 float amp = running ? 0.07f : 0.035f;
-                sx = 1f - wave * amp;
-                sy = 1f + wave * amp;
+                sx = 1f - wave * amp - breath * 0.008f;
+                sy = 1f + wave * amp + breath * 0.015f;
             }
             else if (who == 1 && g.stun > 0)
             {
                 float wob = Sin(g.time * 18f) * 0.09f;
                 sx = 1f + wob; sy = 1f - wob;
+            }
+            else
+            {
+                sx = 1f - breath * 0.014f;
+                sy = 1f + breath * 0.028f;
             }
 
             if (who == 2 && !a.moving)
